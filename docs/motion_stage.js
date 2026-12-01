@@ -1,0 +1,16 @@
+import {T} from './scenes.js';
+export function createMotionStage(s,story){
+ for(const child of [...s.scene.children])if(!child.isLight)s.scene.remove(child);
+ story.fly.position.set(0,.39,0);s.scene.add(story.fly);
+ const map=p=>new T.Vector3(p[0],1-p[1],-.7-p[2]);
+ const floor=new T.Mesh(new T.PlaneGeometry(24,20),new T.MeshBasicMaterial({color:'#ECE7DE',transparent:true,opacity:.45}));floor.rotation.x=-Math.PI/2;floor.position.set(0,-3,-3);s.scene.add(floor);
+ function label(text,x,y,z){const c=document.createElement('canvas');c.width=512;c.height=64;const ctx=c.getContext('2d');ctx.font='26px Microsoft YaHei';ctx.fillStyle='#8F6954';ctx.fillText(text,8,42);const sprite=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),transparent:true,depthTest:false}));sprite.scale.set(3.4,.425,1);sprite.position.set(x,y,z);s.scene.add(sprite)}
+ for(const [z,name]of [[2.5,'近 Near'],[3.5,'中 Mid'],[4.5,'远 Far']]){const g=new T.BufferGeometry().setFromPoints([new T.Vector3(-6,-2.95,-.7-z),new T.Vector3(6,-2.95,-.7-z)]);const line=new T.Line(g,new T.LineDashedMaterial({color:'#B9AE9B',dashSize:.14,gapSize:.12,transparent:true,opacity:.7}));line.computeLineDistances();s.scene.add(line);label(name+' · Z '+z,6,-2.8,-.7-z)}
+ const card=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({side:T.DoubleSide,transparent:true,opacity:.94}));s.scene.add(card);
+ const trail=new T.Line(new T.BufferGeometry(),new T.LineBasicMaterial({color:'#D97757',transparent:true,opacity:.4}));s.scene.add(trail);
+ const arrow=new T.ArrowHelper(new T.Vector3(1,0,0),new T.Vector3(),.7,'#D97757',.18,.1);s.scene.add(arrow);
+ const beams=['#0F766E','#D97757'].map(color=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(30),3));const l=new T.LineSegments(g,new T.LineBasicMaterial({color,transparent:true,opacity:.24,depthWrite:false}));s.scene.add(l);return l});let sample;
+ return{setSample(d){sample=d;const c=document.createElement('canvas');c.width=c.height=112;const ctx=c.getContext('2d');ctx.fillStyle='#FCFBF8';ctx.fillRect(0,0,112,112);for(let y=0;y<28;y++)for(let x=0;x<28;x++){const v=Math.round(250-225*d.pixels[y][x]);ctx.fillStyle=`rgb(${v},${v},${v})`;ctx.fillRect(x*4,y*4,4,4)}card.material.map?.dispose();card.material.map=new T.CanvasTexture(c);card.material.map.colorSpace=T.SRGBColorSpace;card.material.needsUpdate=true;card.scale.set(d.physical_size,d.physical_size,1);trail.geometry.dispose();trail.geometry=new T.BufferGeometry().setFromPoints(d.xyz.map(map));},
+ update(t){const lo=Math.min(9,Math.floor(t)),hi=Math.min(9,lo+1),u=t-lo,xyz=sample.xyz[lo].map((v,k)=>T.MathUtils.lerp(v,sample.xyz[hi][k],u));card.position.copy(map(xyz));const direction=map(sample.xyz[Math.min(9,lo+1)]).sub(map(sample.xyz[Math.max(0,lo===9?8:lo)]));arrow.position.copy(card.position);if(direction.length()>0)arrow.setDirection(direction.normalize());beams.forEach((line,i)=>{const eye=new T.Vector3(i===0?-.3:.3,1,-.7),a=line.geometry.attributes.position.array,h=sample.physical_size/2;[[0,0],[-h,-h],[h,-h],[h,h],[-h,h]].forEach(([x,y],j)=>{eye.toArray(a,j*6);card.position.clone().add(new T.Vector3(x,y,0)).toArray(a,j*6+3)});line.geometry.attributes.position.needsUpdate=true;line.frustumCulled=false});return xyz}
+ };
+}
